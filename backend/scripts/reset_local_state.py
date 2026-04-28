@@ -5,12 +5,12 @@ import re
 import shutil
 from pathlib import Path
 
+from backend.app.application.documents.service import DocumentService
 from backend.app.core.config import get_settings
-from backend.app.db.base import Base
-from backend.app.db.models import Document
-from backend.app.db.session import SessionLocal, engine
-from backend.app.domain.documents.service import DocumentService
-from backend.app.integrations.qdrant import QdrantGateway
+from backend.app.infrastructure.db.base import Base
+from backend.app.infrastructure.db.models import Document
+from backend.app.infrastructure.db.session import SessionLocal, engine
+from backend.app.infrastructure.vector.qdrant_store import QdrantGateway
 from backend.app.schemas.document import DocumentIngestRequest
 
 UUID_FILE_PREFIX = re.compile(r"^[0-9a-f]{32}_(.+)$", re.IGNORECASE)

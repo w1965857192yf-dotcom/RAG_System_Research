@@ -23,7 +23,7 @@ import type {
   SessionDetail,
   SessionSummary,
   StreamEndPayload,
-  StreamMetaPayload,
+  StreamErrorPayload,
 } from "../types/api";
 
 type SessionPayload = Partial<{ title: string; active_document_id: string | null; is_pinned: boolean }>;
@@ -64,7 +64,6 @@ export function useWorkspaceController() {
   } = useUiStore();
 
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
-  const [streamMeta, setStreamMeta] = useState<StreamMetaPayload | null>(null);
   const [workspaceError, setWorkspaceError] = useState("");
   const [workspaceNotice, setWorkspaceNotice] = useState("");
   const [documentError, setDocumentError] = useState("");
@@ -168,8 +167,6 @@ export function useWorkspaceController() {
     sourceMessage?.references.find((reference) => reference.chunk_id === selectedReferenceKey) ??
     sourceMessage?.references[0] ??
     null;
-  const sessionSummary = streamMeta?.conversation_summary || currentSession?.session_summary || null;
-
   async function ensureSession(payload?: SessionPayload): Promise<SessionSummary> {
     if (selectedSessionId) {
       const existing = sessions.find((item) => item.id === selectedSessionId);
@@ -420,7 +417,6 @@ export function useWorkspaceController() {
     });
 
     setIsSending(true);
-    setStreamMeta(null);
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
@@ -433,7 +429,6 @@ export function useWorkspaceController() {
         },
         {
           onMeta: (payload) => {
-            setStreamMeta(payload);
             updateDraftMessage(sessionId, sessionDetail, (draft) => ({
               ...draft,
               intent: payload.intent,
@@ -458,20 +453,19 @@ export function useWorkspaceController() {
               trace_summary: payload.trace_summary ?? null,
               retrieval_trace: payload.retrieval_trace ?? null,
             }));
-            const conversationSummary = payload.conversation_summary;
-            if (conversationSummary) {
-              setStreamMeta((previous) =>
-                previous
-                  ? { ...previous, conversation_summary: conversationSummary }
-                  : {
-                      session_id: sessionId,
-                      user_message_id: userMessage.id,
-                      intent: assistantDraft.intent || "",
-                      rewritten_question: assistantDraft.rewritten_question || "",
-                      conversation_summary: conversationSummary,
-                    },
-              );
-            }
+          },
+          onError: (payload: StreamErrorPayload) => {
+            updateDraftMessage(sessionId, sessionDetail, (draft) => ({
+              ...draft,
+              id: payload.assistant_message_id || draft.id,
+              content: payload.message,
+              retrieval_trace: payload.retrieval_trace ?? {
+                mode: "error",
+                strategy: "stream_error",
+                error_type: payload.error_type,
+              },
+            }));
+            setWorkspaceError(payload.message);
           },
         },
         controller.signal,
@@ -568,7 +562,6 @@ export function useWorkspaceController() {
       workspaceNotice,
       isSending,
       copiedMessageId,
-      sessionSummary,
       handleSend,
       handleStop,
       handleCopy,

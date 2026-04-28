@@ -49,7 +49,6 @@ export interface DocumentSummary extends DocumentDigest {
 export interface SessionSummary {
   id: string;
   title: string;
-  session_summary?: string | null;
   is_pinned: boolean;
   message_count: number;
   active_document_id?: string | null;
@@ -77,7 +76,6 @@ export interface StreamMetaPayload {
   user_message_id: string;
   intent: string;
   rewritten_question: string;
-  conversation_summary: string;
 }
 
 export interface StreamEndPayload {
@@ -85,7 +83,14 @@ export interface StreamEndPayload {
   session_id: string;
   trace_summary?: TraceSummary | null;
   retrieval_trace?: Record<string, unknown> | null;
-  conversation_summary?: string;
+}
+
+export interface StreamErrorPayload {
+  assistant_message_id: string;
+  session_id?: string;
+  message: string;
+  error_type?: string;
+  retrieval_trace?: Record<string, unknown> | null;
 }
 
 export interface DocumentIngestResult {

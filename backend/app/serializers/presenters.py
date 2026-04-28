@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from backend.app.db.models import ChatMessage, ChatSession, Document
+from backend.app.infrastructure.db.models import ChatMessage, ChatSession, Document
 from backend.app.schemas.chat import MessageResponse
 from backend.app.schemas.common import DocumentDigest, ReferenceItem, TraceSummary
 from backend.app.schemas.document import DocumentDetailResponse, DocumentSummaryResponse
@@ -135,7 +135,6 @@ def build_session_summary(session: ChatSession) -> SessionSummaryResponse:
     return SessionSummaryResponse(
         id=session.id,
         title=session.title,
-        session_summary=session.session_summary,
         is_pinned=session.is_pinned,
         message_count=len(session.messages),
         active_document_id=session.active_document_id,

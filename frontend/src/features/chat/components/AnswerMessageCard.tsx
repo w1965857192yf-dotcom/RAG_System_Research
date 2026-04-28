@@ -16,7 +16,6 @@ type AnswerMessageCardProps = {
   message: MessageRecord;
   isStreaming?: boolean;
   copied: boolean;
-  sessionSummary?: string | null;
   onOpenDocumentViewer: (messageId: string, referenceIndex?: number) => void;
   onCopy: (messageId: string, content: string) => void;
 };
@@ -29,7 +28,6 @@ export function AnswerMessageCard({
   message,
   isStreaming = false,
   copied,
-  sessionSummary,
   onOpenDocumentViewer,
   onCopy,
 }: AnswerMessageCardProps) {
@@ -110,10 +108,6 @@ export function AnswerMessageCard({
               <div className="min-h-0">
                 <div className="rounded-[24px] border border-slate-200 bg-slate-50 px-4 py-4">
                   <div className="grid gap-3 md:grid-cols-2">
-                    <div className="rounded-2xl bg-white px-4 py-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">会话摘要</p>
-                      <p className="mt-2 text-sm leading-6 text-slate-700">{renderDetailValue(sessionSummary)}</p>
-                    </div>
                     <div className="rounded-2xl bg-white px-4 py-3">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">检索改写</p>
                       <p className="mt-2 text-sm leading-6 text-slate-700">

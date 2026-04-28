@@ -9,7 +9,6 @@ const sessions: SessionSummary[] = [
   {
     id: "session-1",
     title: "测试会话",
-    session_summary: null,
     is_pinned: false,
     message_count: 2,
     active_document_id: "doc-1",

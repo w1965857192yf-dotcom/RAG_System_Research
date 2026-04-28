@@ -31,7 +31,6 @@ export function App() {
           sending={controller.chat.isSending}
           error={controller.chat.workspaceError}
           copiedMessageId={controller.chat.copiedMessageId}
-          sessionSummary={controller.chat.sessionSummary}
           onSend={(question) => void controller.chat.handleSend(question)}
           onStop={controller.chat.handleStop}
           onOpenDocumentViewer={controller.preview.handleOpenDocumentViewer}

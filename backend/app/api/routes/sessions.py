@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_db
-from backend.app.domain.sessions.service import SessionService
+from backend.app.api.deps import get_session_service
+from backend.app.application.sessions.service import SessionService
 from backend.app.schemas.session import (
     SessionCreateRequest,
     SessionDetailResponse,
@@ -16,22 +15,25 @@ router = APIRouter()
 @router.get("", response_model=list[SessionSummaryResponse])
 def list_sessions(
     search: str | None = Query(default=None),
-    db: Session = Depends(get_db),
+    service: SessionService = Depends(get_session_service),
 ) -> list[SessionSummaryResponse]:
-    return SessionService(db).list_sessions(search)
+    return service.list_sessions(search)
 
 
 @router.post("", response_model=SessionSummaryResponse, status_code=status.HTTP_201_CREATED)
 def create_session(
     payload: SessionCreateRequest,
-    db: Session = Depends(get_db),
+    service: SessionService = Depends(get_session_service),
 ) -> SessionSummaryResponse:
-    return SessionService(db).create_session(payload)
+    return service.create_session(payload)
 
 
 @router.get("/{session_id}", response_model=SessionDetailResponse)
-def get_session(session_id: str, db: Session = Depends(get_db)) -> SessionDetailResponse:
-    session_detail = SessionService(db).get_session_detail(session_id)
+def get_session(
+    session_id: str,
+    service: SessionService = Depends(get_session_service),
+) -> SessionDetailResponse:
+    session_detail = service.get_session_detail(session_id)
     if session_detail is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     return session_detail
@@ -41,23 +43,26 @@ def get_session(session_id: str, db: Session = Depends(get_db)) -> SessionDetail
 def update_session(
     session_id: str,
     payload: SessionUpdateRequest,
-    db: Session = Depends(get_db),
+    service: SessionService = Depends(get_session_service),
 ) -> SessionDetailResponse:
-    session_detail = SessionService(db).update_session(session_id, payload)
+    session_detail = service.update_session(session_id, payload)
     if session_detail is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     return session_detail
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_session(session_id: str, db: Session = Depends(get_db)) -> Response:
-    deleted = SessionService(db).delete_session(session_id)
+def delete_session(
+    session_id: str,
+    service: SessionService = Depends(get_session_service),
+) -> Response:
+    deleted = service.delete_session(session_id)
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("")
-def clear_sessions(db: Session = Depends(get_db)) -> dict[str, int]:
-    deleted_count = SessionService(db).clear_sessions()
+def clear_sessions(service: SessionService = Depends(get_session_service)) -> dict[str, int]:
+    deleted_count = service.clear_sessions()
     return {"deleted_count": deleted_count}

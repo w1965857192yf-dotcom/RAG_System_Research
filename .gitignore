@@ -14,6 +14,12 @@ backend/storage/manifests/*
 !backend/storage/source_docs/.gitkeep
 !backend/storage/manifests/.gitkeep
 
+backend/data/app.db
+backend/data/source_docs/*
+backend/data/manifests/*
+!backend/data/source_docs/.gitkeep
+!backend/data/manifests/.gitkeep
+
 frontend/node_modules/
 frontend/dist/
 

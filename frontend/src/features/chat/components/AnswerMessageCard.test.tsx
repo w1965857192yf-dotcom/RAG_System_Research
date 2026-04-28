@@ -38,7 +38,6 @@ describe("AnswerMessageCard", () => {
       <AnswerMessageCard
         message={buildAssistantMessage()}
         copied={false}
-        sessionSummary="会话摘要"
         onOpenDocumentViewer={vi.fn()}
         onCopy={vi.fn()}
       />,
@@ -82,7 +81,6 @@ describe("AnswerMessageCard", () => {
           },
         })}
         copied={false}
-        sessionSummary="会话摘要"
         onOpenDocumentViewer={onOpenDocumentViewer}
         onCopy={vi.fn()}
       />,

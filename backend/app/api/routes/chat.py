@@ -1,9 +1,9 @@
 from fastapi import APIRouter, BackgroundTasks, Depends
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
 
-from backend.app.api.deps import get_db
-from backend.app.domain.chat.service import ChatService
+from backend.app.api.chat_stream import iter_sse_events
+from backend.app.api.deps import get_stream_chat_use_case
+from backend.app.application.chat.stream_chat import StreamChatUseCase
 from backend.app.schemas.chat import ChatQueryRequest
 
 router = APIRouter()
@@ -13,11 +13,15 @@ router = APIRouter()
 def stream_chat(
     payload: ChatQueryRequest,
     background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db),
+    use_case: StreamChatUseCase = Depends(get_stream_chat_use_case),
 ) -> StreamingResponse:
-    stream = ChatService(db).build_stream(payload, background_tasks=background_tasks)
+    stream = use_case.build_stream(
+        session_id=payload.session_id,
+        question=payload.question,
+        document_id=payload.document_id,
+    )
     return StreamingResponse(
-        stream,
+        iter_sse_events(stream),
         media_type="text/event-stream",
         background=background_tasks,
         headers={

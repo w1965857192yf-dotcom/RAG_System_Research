@@ -25,7 +25,6 @@ class SessionSummaryResponse(BaseModel):
 
     id: str
     title: str
-    session_summary: str | None = None
     is_pinned: bool
     message_count: int
     active_document_id: str | None = None

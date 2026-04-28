@@ -6,6 +6,7 @@ import type {
   SessionDetail,
   SessionSummary,
   StreamEndPayload,
+  StreamErrorPayload,
   StreamMetaPayload,
   TraceSummary,
 } from "../types/api";
@@ -120,6 +121,7 @@ type StreamHandlers = {
   onDelta?: (payload: { content: string }) => void;
   onReferences?: (payload: { items: ReferenceItem[] }) => void;
   onEnd?: (payload: StreamEndPayload) => void;
+  onError?: (payload: StreamErrorPayload) => void;
 };
 
 export async function streamChat(
@@ -178,6 +180,7 @@ function handleSseBlock(block: string, handlers: StreamHandlers): void {
     | { content: string }
     | { items: ReferenceItem[] }
     | StreamEndPayload
+    | StreamErrorPayload
     | { trace_summary?: TraceSummary };
 
   if (eventName === "meta") {
@@ -194,5 +197,9 @@ function handleSseBlock(block: string, handlers: StreamHandlers): void {
   }
   if (eventName === "end") {
     handlers.onEnd?.(payload as StreamEndPayload);
+    return;
+  }
+  if (eventName === "error") {
+    handlers.onError?.(payload as StreamErrorPayload);
   }
 }

@@ -12,7 +12,6 @@ type ChatWindowProps = {
   sending: boolean;
   error: string;
   copiedMessageId: string | null;
-  sessionSummary?: string | null;
   onSend: (question: string) => void;
   onStop: () => void;
   onOpenDocumentViewer: (messageId: string, referenceIndex?: number) => void;
@@ -44,7 +43,6 @@ export function ChatWindow({
   sending,
   error,
   copiedMessageId,
-  sessionSummary,
   onSend,
   onStop,
   onOpenDocumentViewer,
@@ -103,7 +101,6 @@ export function ChatWindow({
               message={message}
               isStreaming={sending && index === session.messages.length - 1 && message.role === "assistant"}
               copied={copiedMessageId === message.id}
-              sessionSummary={sessionSummary}
               onOpenDocumentViewer={onOpenDocumentViewer}
               onCopy={onCopy}
             />

@@ -4,12 +4,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.app.api.errors import app_error_handler
 from backend.app.api.router import api_router
 from backend.app.core.config import get_settings
+from backend.app.core.errors import AppError
 from backend.app.core.logging import configure_logging
-from backend.app.db import models as db_models  # noqa: F401
-from backend.app.db.base import Base
-from backend.app.db.session import engine
+from backend.app.infrastructure.db import models as db_models  # noqa: F401
+from backend.app.infrastructure.db.base import Base
+from backend.app.infrastructure.db.session import engine
 
 
 @asynccontextmanager
@@ -35,6 +37,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_exception_handler(AppError, app_error_handler)
     app.include_router(api_router, prefix=settings.api_prefix)
     return app
 

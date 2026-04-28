@@ -34,7 +34,6 @@ class Settings(BaseSettings):
     reference_limit: int = 3
     chunk_size: int = 600
     chunk_overlap: int = 100
-    recent_message_limit: int = 8
     source_docs_dir: str = "backend/data/source_docs"
     manifest_dir: str = "backend/data/manifests"
 
