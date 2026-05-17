@@ -34,6 +34,9 @@ class RetrievalTrace(BaseModel):
     grounded: bool = False
     duration_ms: int = 0
     strategy: str
+    score_threshold: float | None = None
+    candidate_hit_count: int = 0
+    filtered_hit_count: int = 0
     rerank_enabled: bool = False
     hybrid_enabled: bool = False
     bridge_hit_count: int = 0

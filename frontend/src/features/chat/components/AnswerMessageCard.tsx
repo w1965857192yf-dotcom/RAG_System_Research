@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import type { MessageRecord } from "../../../types/api";
+import type { MessageRecord, RetrievalTrace } from "../../../types/api";
 import {
   cn,
   formatDateTime,
@@ -24,6 +24,93 @@ function renderDetailValue(value?: string | null) {
   return value && value.trim() ? value : "未返回";
 }
 
+function getTraceNumber(trace: RetrievalTrace | null | undefined, key: keyof RetrievalTrace): number | null {
+  const value = trace?.[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function formatPercent(value?: number | null): string {
+  return value == null ? "未返回" : `${(value * 100).toFixed(1)}%`;
+}
+
+function formatThreshold(value?: number | null): string {
+  return value == null ? "未设置" : value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+function formatCount(value?: number | null): string {
+  return `${value ?? 0} 条`;
+}
+
+function describeRetrievalStrategy(trace: RetrievalTrace | null | undefined): string {
+  const strategy = typeof trace?.strategy === "string" ? trace.strategy : null;
+  const hasThreshold = getTraceNumber(trace, "score_threshold") != null;
+
+  if (strategy === "stream_error") {
+    return "生成失败";
+  }
+  if (strategy === "missing_document") {
+    return "未选择文档";
+  }
+  if (strategy === "vector_store_unavailable") {
+    return "向量库不可用";
+  }
+  if (strategy === "dense_qdrant") {
+    return hasThreshold ? "向量检索 + 相似度阈值过滤" : "向量检索";
+  }
+  if (strategy === "direct_answer") {
+    return "直接回答";
+  }
+  if (strategy === "document_metadata") {
+    return "文档信息回答";
+  }
+  if (strategy === "clarify_ambiguous_memory") {
+    return "追问澄清";
+  }
+  if (strategy === "user_preference_ack") {
+    return "偏好记录";
+  }
+  if (strategy === "out_of_scope") {
+    return "范围外问题";
+  }
+  if (strategy === "system_action") {
+    return "系统操作说明";
+  }
+
+  return "未返回";
+}
+
+function buildRetrievalConclusion({
+  hasEvidence,
+  isError,
+  topScore,
+  threshold,
+}: {
+  hasEvidence: boolean;
+  isError: boolean;
+  topScore?: number | null;
+  threshold?: number | null;
+}): string {
+  if (isError) {
+    return "生成失败 · 不展示证据";
+  }
+  if (hasEvidence) {
+    return "已找到可追溯证据";
+  }
+  if (threshold != null && topScore != null && topScore < threshold) {
+    return "候选片段未达到阈值，因此未作为回答依据";
+  }
+  return "未检索到可引用的文档依据";
+}
+
+function DetailMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-white px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</p>
+      <p className="mt-2 text-sm font-medium text-slate-700">{value}</p>
+    </div>
+  );
+}
+
 export function AnswerMessageCard({
   message,
   isStreaming = false,
@@ -34,8 +121,13 @@ export function AnswerMessageCard({
   const isAssistant = message.role === "assistant";
   const [detailsOpen, setDetailsOpen] = useState(false);
   const rawReferences = useMemo(() => limitReferences(message.references, 6), [message.references]);
+  const retrievalMode = typeof message.retrieval_trace?.mode === "string" ? message.retrieval_trace.mode : null;
+  const retrievalStrategy =
+    typeof message.retrieval_trace?.strategy === "string" ? message.retrieval_trace.strategy : null;
+  const isError = retrievalMode === "error" || retrievalStrategy === "stream_error";
   const hasEvidence =
     isAssistant &&
+    !isError &&
     rawReferences.length > 0 &&
     (message.trace_summary ? message.trace_summary.grounded && message.trace_summary.hit_count > 0 : true);
   const visibleReferences = hasEvidence ? rawReferences : [];
@@ -44,10 +136,25 @@ export function AnswerMessageCard({
       Array.from(new Set(visibleReferences.flatMap((reference) => getReferencePages(reference)))).sort((left, right) => left - right),
     [visibleReferences],
   );
-  const retrievalMode = typeof message.retrieval_trace?.mode === "string" ? message.retrieval_trace.mode : null;
-  const retrievalStrategy =
-    typeof message.retrieval_trace?.strategy === "string" ? message.retrieval_trace.strategy : null;
   const topScore = message.trace_summary?.top_score;
+  const threshold = getTraceNumber(message.retrieval_trace, "score_threshold");
+  const candidateHitCount =
+    getTraceNumber(message.retrieval_trace, "candidate_hit_count") ?? message.trace_summary?.hit_count ?? rawReferences.length;
+  const filteredHitCount =
+    getTraceNumber(message.retrieval_trace, "filtered_hit_count") ?? message.trace_summary?.hit_count ?? visibleReferences.length;
+  const strategyLabel = describeRetrievalStrategy(message.retrieval_trace);
+  const conclusion = buildRetrievalConclusion({
+    hasEvidence,
+    isError,
+    topScore,
+    threshold,
+  });
+  const compactSummary = [
+    isError ? "生成失败 · 不展示证据" : hasEvidence ? `证据 ${filteredHitCount} 条` : "未命中文档",
+    topScore != null ? `最高相似度 ${formatPercent(topScore)}` : null,
+    threshold != null ? `阈值 ${formatThreshold(threshold)}` : null,
+    message.trace_summary ? `${message.trace_summary.duration_ms} ms` : null,
+  ].filter(Boolean);
 
   return (
     <article className={cn("flex items-start gap-3", isAssistant ? "justify-start" : "justify-end")}>
@@ -94,10 +201,20 @@ export function AnswerMessageCard({
                 {copied ? "已复制" : "复制回答"}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setDetailsOpen((open) => !open)}>
-                {detailsOpen ? "收起细节" : "细节"}
+                {detailsOpen ? "收起检索详情" : "检索详情"}
               </Button>
               {isStreaming ? <span className="text-xs text-slate-400">流式生成中...</span> : null}
             </div>
+
+            {compactSummary.length > 0 ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                {compactSummary.map((item) => (
+                  <span key={item} className="rounded-full bg-slate-100 px-3 py-1">
+                    {item}
+                  </span>
+                ))}
+              </div>
+            ) : null}
 
             <div
               className={cn(
@@ -107,67 +224,36 @@ export function AnswerMessageCard({
             >
               <div className="min-h-0">
                 <div className="rounded-[24px] border border-slate-200 bg-slate-50 px-4 py-4">
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="rounded-2xl bg-white px-4 py-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">检索改写</p>
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-sm font-semibold text-slate-900">检索概览</p>
+                      <Badge className={hasEvidence ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700"}>
+                        {conclusion}
+                      </Badge>
+                    </div>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      <DetailMetric label="策略" value={strategyLabel} />
+                      <DetailMetric label="阈值" value={formatThreshold(threshold)} />
+                      <DetailMetric label="候选命中" value={formatCount(candidateHitCount)} />
+                      <DetailMetric label="有效证据" value={formatCount(filteredHitCount)} />
+                      <DetailMetric label="最高相似度" value={formatPercent(topScore)} />
+                      <DetailMetric label="耗时" value={`${message.trace_summary?.duration_ms ?? 0} ms`} />
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <p className="text-sm font-semibold text-slate-900">问题处理</p>
+                    <div className="mt-3 rounded-2xl bg-white px-4 py-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">检索问题</p>
                       <p className="mt-2 text-sm leading-6 text-slate-700">
                         {renderDetailValue(message.rewritten_question)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-3 grid gap-3 md:grid-cols-3">
-                    <div className="rounded-2xl bg-white px-4 py-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">意图</p>
-                      <p className="mt-2 text-sm font-medium text-slate-700">
-                        {renderDetailValue(message.trace_summary?.intent || message.intent)}
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-white px-4 py-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">命中与耗时</p>
-                      <p className="mt-2 text-sm font-medium text-slate-700">
-                        {message.trace_summary?.hit_count ?? 0} 次命中 · {message.trace_summary?.duration_ms ?? 0} ms
-                      </p>
-                    </div>
-                    <div className="rounded-2xl bg-white px-4 py-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">状态</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <Badge className={hasEvidence ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-700"}>
-                          {hasEvidence ? "已命中文档" : "未命中文档"}
-                        </Badge>
-                        {topScore != null ? (
-                          <Badge className="bg-slate-100 text-slate-700">最高得分 {(topScore * 100).toFixed(1)}%</Badge>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-
-                  {(retrievalMode || retrievalStrategy || hasEvidence) ? (
-                    <div className="mt-3 grid gap-3 md:grid-cols-3">
-                      {hasEvidence ? (
-                        <div className="rounded-2xl bg-white px-4 py-3">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">追溯页码</p>
-                          <p className="mt-2 text-sm font-medium text-slate-700">{formatPageList(aggregatedPages)}</p>
-                        </div>
-                      ) : null}
-                      {retrievalMode ? (
-                        <div className="rounded-2xl bg-white px-4 py-3">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">模式</p>
-                          <p className="mt-2 text-sm font-medium text-slate-700">{retrievalMode}</p>
-                        </div>
-                      ) : null}
-                      {retrievalStrategy ? (
-                        <div className="rounded-2xl bg-white px-4 py-3">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">策略</p>
-                          <p className="mt-2 text-sm font-medium text-slate-700">{retrievalStrategy}</p>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-
                   <div className="mt-4">
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-sm font-semibold text-slate-900">命中内容</p>
+                      <p className="text-sm font-semibold text-slate-900">证据列表</p>
                       {hasEvidence ? (
                         <Badge className="bg-slate-100 text-slate-700">{visibleReferences.length} 条证据</Badge>
                       ) : null}
@@ -182,7 +268,7 @@ export function AnswerMessageCard({
                                 <p className="text-sm font-semibold text-slate-900">{reference.doc_name}</p>
                                 <p className="mt-1 text-xs text-slate-500">
                                   {formatReference(reference)}
-                                  {reference.score != null ? ` · ${(reference.score * 100).toFixed(1)}%` : ""}
+                                  {reference.score != null ? ` · 相似度 ${(reference.score * 100).toFixed(1)}%` : ""}
                                 </p>
                               </div>
                               <Button size="sm" variant="ghost" onClick={() => onOpenDocumentViewer(message.id, index)}>
@@ -195,7 +281,9 @@ export function AnswerMessageCard({
                       </div>
                     ) : (
                       <div className="mt-3 rounded-[22px] bg-white px-4 py-4 text-sm leading-6 text-slate-500">
-                        未检索到可引用的文档依据，因此这里不展示页码与原文跳转。
+                        {isError
+                          ? "生成失败后不展示证据引用，请稍后重试。"
+                          : "未检索到可引用的文档依据，因此这里不展示页码与原文跳转。"}
                       </div>
                     )}
                   </div>

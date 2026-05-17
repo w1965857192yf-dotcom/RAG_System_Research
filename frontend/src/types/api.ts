@@ -15,6 +15,16 @@ export interface TraceSummary {
   grounded: boolean;
 }
 
+export interface RetrievalTrace {
+  mode?: string;
+  strategy?: string;
+  score_threshold?: number | null;
+  candidate_hit_count?: number;
+  filtered_hit_count?: number;
+  error_type?: string;
+  [key: string]: unknown;
+}
+
 export interface ReferenceItem {
   chunk_id: string;
   chunk_type: string;
@@ -36,7 +46,7 @@ export interface MessageRecord {
   created_at: string;
   references: ReferenceItem[];
   trace_summary?: TraceSummary | null;
-  retrieval_trace?: Record<string, unknown> | null;
+  retrieval_trace?: RetrievalTrace | null;
 }
 
 export interface DocumentSummary extends DocumentDigest {
@@ -82,7 +92,7 @@ export interface StreamEndPayload {
   assistant_message_id: string;
   session_id: string;
   trace_summary?: TraceSummary | null;
-  retrieval_trace?: Record<string, unknown> | null;
+  retrieval_trace?: RetrievalTrace | null;
 }
 
 export interface StreamErrorPayload {
@@ -90,7 +100,7 @@ export interface StreamErrorPayload {
   session_id?: string;
   message: string;
   error_type?: string;
-  retrieval_trace?: Record<string, unknown> | null;
+  retrieval_trace?: RetrievalTrace | null;
 }
 
 export interface DocumentIngestResult {

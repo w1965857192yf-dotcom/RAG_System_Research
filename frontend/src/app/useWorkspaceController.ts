@@ -459,6 +459,15 @@ export function useWorkspaceController() {
               ...draft,
               id: payload.assistant_message_id || draft.id,
               content: payload.message,
+              references: [],
+              trace_summary: {
+                intent: draft.intent ?? "Direct_Answer",
+                rewritten_question: draft.rewritten_question ?? "",
+                hit_count: 0,
+                top_score: null,
+                duration_ms: 0,
+                grounded: false,
+              },
               retrieval_trace: payload.retrieval_trace ?? {
                 mode: "error",
                 strategy: "stream_error",

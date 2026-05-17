@@ -51,13 +51,15 @@ export function ChatWindow({
 }: ChatWindowProps) {
   const [draft, setDraft] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
+  const lastMessage = session?.messages[session.messages.length - 1] ?? null;
+  const lastMessageContentLength = lastMessage?.content.length ?? 0;
 
   useEffect(() => {
     if (!listRef.current) {
       return;
     }
     listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [session?.messages.length, sending]);
+  }, [session?.messages.length, sending, lastMessageContentLength]);
 
   useEffect(() => {
     setDraft("");

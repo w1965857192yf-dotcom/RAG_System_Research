@@ -135,7 +135,13 @@ class QdrantGateway:
         self._doc_id_index_ready = False
         return True
 
-    def search(self, vector: list[float], document_id: str, limit: int) -> list[dict[str, Any]]:
+    def search(
+        self,
+        vector: list[float],
+        document_id: str,
+        limit: int,
+        score_threshold: float | None = None,
+    ) -> list[dict[str, Any]]:
         if not self.available or Filter is None or FieldCondition is None or MatchValue is None:
             return []
         try:
@@ -155,6 +161,7 @@ class QdrantGateway:
                     query_filter=query_filter,
                     with_payload=True,
                     with_vectors=False,
+                    score_threshold=score_threshold,
                 )
                 results = list(response.points)
             else:
@@ -163,6 +170,7 @@ class QdrantGateway:
                     query_vector=vector,
                     limit=limit,
                     query_filter=query_filter,
+                    score_threshold=score_threshold,
                 )
         except Exception:
             logger.exception("Qdrant search failed for document %s.", document_id)

@@ -32,6 +32,7 @@ class Settings(BaseSettings):
 
     top_k: int = 3
     reference_limit: int = 3
+    retrieval_min_score: float | None = 0.35
     chunk_size: int = 600
     chunk_overlap: int = 100
     source_docs_dir: str = "backend/data/source_docs"
